@@ -28,31 +28,13 @@
 - `Codex++`：静默启动官方桌面应用，并加载已保存的供应商配置与增强功能。
 - `Codex++ 管理工具`：管理供应商、模型、工具插件、会话、增强功能、脚本、更新和诊断。
 
-首次使用建议先打开管理工具，确认应用路径和运行状态，再配置供应商与增强功能，最后从 `Codex++` 入口启动。Windows 安装包会创建桌面和开始菜单快捷方式；macOS DMG 会安装 `/Applications/Codex++.app` 和 `/Applications/Codex++ 管理工具.app`。
-
-## 交流与支持
-
-欢迎加入 Codex++ 交流群（QQ群：830629290），反馈问题、交流使用体验或提出新功能建议。
-
-微信群：<a href="https://docs.qq.com/doc/DQ2VOanZTTFZJcUpZ#">点击这里获取最新微信群二维码</a>。
-
-<img src="docs/images/discussion-group-qr.jpg" alt="Codex++ 微信群二维码" width="260">
-
-Telegram 频道：<https://t.me/CodexPlusPlus>
-
-友情链接：<a href="https://linux.do">LINUX DO</a>
-
-如果 Codex++ 帮到了你，可以请我喝杯咖啡，或者随手赞赏支持一下继续维护。
-
-<p align="center">
-  <img src="docs/images/sponsor-alipay.jpg" alt="支付宝赞赏码" width="220">
-  <img src="docs/images/sponsor-wechat.jpg" alt="微信赞赏码" width="220">
-</p>
+首次使用建议先打开管理工具，确认应用路径和运行状态，再配置供应商与增强功能，最后从 `Codex++` 入口启动。Windows 安装包会创建桌面和开始菜单快捷方式.
 
 ## 当前功能
 
 | 模块 | 功能 |
 | --- | --- |
+| 新增功能 | 按模型自动路由供应商（此功能可以实现热切换模型）|
 | 供应商配置 | 官方登录、官方登录混入 API、纯 API、聚合供应商；Responses / Chat Completions；模型测试、模型列表、Provider Doctor、cc-switch 与链接导入 |
 | 模型与上下文 | 每模型上下文窗口、自动压缩阈值、`model_catalog_json`、通用配置，以及按供应商选择 MCP、Skill 和 Plugin |
 | 会话管理 | 扫描本地会话、批量删除、Markdown 导出、Token 用量历史、Provider metadata 同步与备份 |
@@ -106,43 +88,8 @@ Codex++ 通过 GitHub Release 发布安装包。Windows 会生成 NSIS 安装程
 
 ## 常见问题
 
-### Codex++ 菜单没出现
-
-确认从 `Codex++` 入口启动，而不是直接打开官方应用。然后在管理工具的“安装维护”和“关于”页面检查应用路径、启动状态与诊断日志。
-
-### 切换供应商后请求失败
-
-先在供应商详情中运行模型测试或 Provider Doctor，并确认协议、Base URL、Key 和测试模型匹配。纯 API 与官方混入模式使用不同的认证位置，不要手工复制两种模式的 `auth.json`。
-
-### Upstream worktree 和 Codex 原生创建有什么区别
-
-Codex++ 的 Upstream worktree 功能等价于先更新远端分支，再执行：
-
-```bash
-git worktree add -b <new-branch> <worktree-path> upstream/<base-branch>
-```
-
-这样新 worktree 从最新的远端跟踪分支开始，而不是从当前会话所在的本地 HEAD 开始。如果 Codex++ 无法安全识别当前 Codex 版本的原生 worktree 创建表单，请从 Codex++ 菜单中手动填写仓库路径、分支名、worktree 路径、remote 和 base branch。
-
-### macOS 提示无法打开或已损坏
-
-当前安装包未签名/未公证时，macOS Gatekeeper 可能拦截，出现“已损坏，无法打开”的提示：
-
-![macOS 提示 Codex++ 管理工具已损坏](docs/images/macos-damaged-warning.png)
-
-如果遇到该提示，可以在终端执行下面两条命令，解除苹果系统的安全隔离限制：
-
-```bash
-sudo xattr -rd com.apple.quarantine /Applications/Codex++\ 管理工具.app
-sudo xattr -rd com.apple.quarantine /Applications/Codex++.app
-```
-
-执行后重新打开 `Codex++` 或 `Codex++ 管理工具` 即可。
-
-### macOS Intel 能用吗
-
-可以。Release 会分别提供 `macos-x64.dmg` 和 `macos-arm64.dmg`。Intel Mac 下载 x64 包，Apple Silicon 下载 arm64 包。
-
+### 配置完成后提示<****_tool>错误
+请保持选择默认中转时，将上游协议选择为chat completions
 ## 开发
 
 ```bash
