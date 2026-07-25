@@ -19,7 +19,7 @@
 此版本Codex++ 是个人修改版已经向原版提交pr，主要功能为支持codex应用内热切换openai订阅套餐模型与第三方api
 ## 快速使用
 
-从 [GitHub Releases](https://github.com/BigPizzaV3/CodexPlusPlus/releases) 下载最新版安装包：
+从 [GitHub Releases](https://github.com/121103qwq/CodexPlusPlus/releases) 下载最新版安装包：
 
 - Windows：`CodexPlusPlus-*-windows-x64-setup.exe`
 - macOS Intel：`CodexPlusPlus-*-macos-x64.dmg`
