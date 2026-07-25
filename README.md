@@ -8,12 +8,7 @@
   中文 | <a href="README_EN.md">English</a>
 </p>
 
-<p align="center">
-  <img alt="Release" src="https://github.com/121103qwq/CodexPlusPlus/releases">
-  <img alt="License" src="https://img.shields.io/github/license/BigPizzaV3/CodexPlusPlus">
-  <img alt="Rust" src="https://img.shields.io/badge/rust-1.85%2B-orange">
-  <img alt="Tauri" src="https://img.shields.io/badge/tauri-2.x-24C8DB">
-</p>
+
 
 此版本Codex++ 是个人修改版已经向原版提交pr，主要功能为支持codex应用内热切换openai订阅套餐模型与第三方api
 ## 快速使用
