@@ -481,6 +481,22 @@ pub struct BackendSettings {
     pub codex_app_dream_skin_theme_config: DreamSkinThemeConfig,
     #[serde(rename = "codexAppDreamSkinImagePath", default)]
     pub codex_app_dream_skin_image_path: String,
+    #[serde(rename = "codexWallpaperEnabled", default)]
+    pub codex_wallpaper_enabled: bool,
+    #[serde(rename = "codexWallpaperProjectPath", default)]
+    pub codex_wallpaper_project_path: String,
+    #[serde(rename = "codexWallpaperEnginePath", default)]
+    pub codex_wallpaper_engine_path: String,
+    #[serde(
+        rename = "codexWallpaperHostOpacity",
+        default = "crate::codex_wallpaper::default_host_opacity"
+    )]
+    pub codex_wallpaper_host_opacity: u8,
+    #[serde(
+        rename = "codexWallpaperBrightness",
+        default = "crate::codex_wallpaper::default_wallpaper_brightness"
+    )]
+    pub codex_wallpaper_brightness: u8,
     #[serde(rename = "codexGoalsEnabled", default)]
     pub codex_goals_enabled: bool,
     #[serde(rename = "launchMode", default)]
@@ -556,6 +572,11 @@ impl Default for BackendSettings {
             codex_app_dream_skin_theme: default_dream_skin_theme(),
             codex_app_dream_skin_theme_config: DreamSkinThemeConfig::default(),
             codex_app_dream_skin_image_path: String::new(),
+            codex_wallpaper_enabled: false,
+            codex_wallpaper_project_path: String::new(),
+            codex_wallpaper_engine_path: String::new(),
+            codex_wallpaper_host_opacity: crate::codex_wallpaper::default_host_opacity(),
+            codex_wallpaper_brightness: crate::codex_wallpaper::default_wallpaper_brightness(),
             codex_goals_enabled: false,
             launch_mode: LaunchMode::Patch,
             relay_base_url: default_relay_base_url(),
@@ -1244,6 +1265,24 @@ fn merge_known_setting_fields(target: &mut Map<String, Value>, source: &Map<Stri
             Value::String(value.trim().to_string()),
         );
     }
+    merge_bool_setting(target, source, "codexWallpaperEnabled");
+    for key in ["codexWallpaperProjectPath", "codexWallpaperEnginePath"] {
+        if let Some(value) = source.get(key).and_then(Value::as_str) {
+            target.insert(key.to_string(), Value::String(value.trim().to_string()));
+        }
+    }
+    for key in ["codexWallpaperHostOpacity", "codexWallpaperBrightness"] {
+        if let Some(value) = source
+            .get(key)
+            .and_then(Value::as_u64)
+            .and_then(|value| u8::try_from(value).ok())
+        {
+            target.insert(
+                key.to_string(),
+                Value::Number(serde_json::Number::from(value.clamp(20, 255))),
+            );
+        }
+    }
     if let Some(value) = source.get("codexGoalsEnabled").and_then(Value::as_bool) {
         target.insert("codexGoalsEnabled".to_string(), Value::Bool(value));
     }
@@ -1444,6 +1483,11 @@ fn normalize_settings_config_sections(mut settings: BackendSettings) -> BackendS
     }
     settings.codex_app_dream_skin_image_path =
         settings.codex_app_dream_skin_image_path.trim().to_string();
+    settings.codex_wallpaper_project_path =
+        settings.codex_wallpaper_project_path.trim().to_string();
+    settings.codex_wallpaper_engine_path = settings.codex_wallpaper_engine_path.trim().to_string();
+    settings.codex_wallpaper_host_opacity = settings.codex_wallpaper_host_opacity.clamp(150, 255);
+    settings.codex_wallpaper_brightness = settings.codex_wallpaper_brightness.clamp(20, 255);
     settings.codex_app_stepwise_base_url = settings
         .codex_app_stepwise_base_url
         .trim()
@@ -2352,6 +2396,51 @@ experimental_bearer_token = "sk-existing""#
             .unwrap();
 
         assert_eq!(updated.codex_app_dream_skin_theme, "pink");
+    }
+
+    #[test]
+    fn settings_store_update_persists_codex_wallpaper_settings() {
+        let dir = temp_dir();
+        let store = SettingsStore::new(dir.join("settings.json"));
+
+        let updated = store
+            .update(json!({
+                "codexWallpaperEnabled": true,
+                "codexWallpaperProjectPath": " C:\\Wallpapers\\demo\\project.json ",
+                "codexWallpaperEnginePath": " C:\\Steam\\wallpaper_engine\\wallpaper64.exe ",
+                "codexWallpaperHostOpacity": 220,
+                "codexWallpaperBrightness": 180
+            }))
+            .unwrap();
+
+        assert!(updated.codex_wallpaper_enabled);
+        assert_eq!(
+            updated.codex_wallpaper_project_path,
+            r"C:\Wallpapers\demo\project.json"
+        );
+        assert_eq!(
+            updated.codex_wallpaper_engine_path,
+            r"C:\Steam\wallpaper_engine\wallpaper64.exe"
+        );
+        assert_eq!(updated.codex_wallpaper_host_opacity, 220);
+        assert_eq!(updated.codex_wallpaper_brightness, 180);
+        assert_eq!(store.load().unwrap(), updated);
+    }
+
+    #[test]
+    fn settings_store_clamps_codex_wallpaper_opacity_values() {
+        let dir = temp_dir();
+        let store = SettingsStore::new(dir.join("settings.json"));
+
+        let updated = store
+            .update(json!({
+                "codexWallpaperHostOpacity": 40,
+                "codexWallpaperBrightness": 1
+            }))
+            .unwrap();
+
+        assert_eq!(updated.codex_wallpaper_host_opacity, 150);
+        assert_eq!(updated.codex_wallpaper_brightness, 20);
     }
 
     #[test]

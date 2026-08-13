@@ -69,6 +69,9 @@ pub fn run() {
             commands::restart_codex_plus,
             commands::load_settings,
             commands::save_settings,
+            commands::codex_wallpaper_status,
+            commands::start_codex_wallpaper,
+            commands::stop_codex_wallpaper,
             commands::dream_skin_status,
             commands::import_dream_skin_image,
             commands::reset_dream_skin_image,
@@ -160,6 +163,9 @@ pub fn run() {
         .build(tauri::generate_context!());
     match app_result {
         Ok(app) => app.run(|app_handle, event| {
+            if matches!(&event, tauri::RunEvent::Exit) {
+                let _ = commands::stop_codex_wallpaper();
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = event {
                 for url in urls {

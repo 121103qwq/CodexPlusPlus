@@ -135,6 +135,16 @@ type CommandResult<T> = T & {
 
 type PendingDreamSkinCommunityResult = CommandResult<{ versionId: string }>;
 
+type CodexWallpaperStatus = {
+  state: string;
+  detail: string;
+  projectPath: string;
+  wallpaperEnginePath: string;
+  targetTitle: string;
+};
+
+type CodexWallpaperResult = CommandResult<CodexWallpaperStatus>;
+
 type PendingDreamSkinRestart = {
   currentThemeKey: string | null;
   currentThemeName: string;
@@ -241,6 +251,11 @@ type BackendSettings = {
   codexAppDreamSkinTheme: string;
   codexAppDreamSkinThemeConfig: DreamSkinThemeConfig;
   codexAppDreamSkinImagePath: string;
+  codexWallpaperEnabled: boolean;
+  codexWallpaperProjectPath: string;
+  codexWallpaperEnginePath: string;
+  codexWallpaperHostOpacity: number;
+  codexWallpaperBrightness: number;
   codexGoalsEnabled: boolean;
   launchMode: LaunchMode;
   relayBaseUrl: string;
@@ -771,7 +786,7 @@ type StartupResult = CommandResult<{
   showUpdate: boolean;
 }>;
 
-type Route = "overview" | "relay" | "relayEnvironment" | "sessions" | "context" | "enhance" | "dreamSkin" | "zedRemote" | "userScripts" | "recommendations" | "maintenance" | "about" | "settings";
+type Route = "overview" | "relay" | "relayEnvironment" | "sessions" | "context" | "enhance" | "dreamSkin" | "wallpaper" | "zedRemote" | "userScripts" | "recommendations" | "maintenance" | "about" | "settings";
 type Theme = "dark" | "light";
 
 const routes: Array<{ id: Route; label: string; icon: LucideIcon; badge?: string }> = [
@@ -781,6 +796,7 @@ const routes: Array<{ id: Route; label: string; icon: LucideIcon; badge?: string
   { id: "context", label: t("工具与插件"), icon: Network },
   { id: "enhance", label: t("Codex增强"), icon: Hammer },
   { id: "dreamSkin", label: t("皮肤管理"), icon: Palette },
+  { id: "wallpaper", label: "Codex Wallpaper", icon: ImagePlus },
   { id: "zedRemote", label: t("Zed 远程项目"), icon: ExternalLink },
   { id: "userScripts", label: t("脚本市场"), icon: FileCode2 },
   { id: "recommendations", label: t("推荐内容"), icon: ExternalLink },
@@ -839,6 +855,11 @@ const defaultSettings: BackendSettings = {
   codexAppDreamSkinTheme: "pink",
   codexAppDreamSkinThemeConfig: defaultDreamSkinTheme(),
   codexAppDreamSkinImagePath: "",
+  codexWallpaperEnabled: false,
+  codexWallpaperProjectPath: "",
+  codexWallpaperEnginePath: "",
+  codexWallpaperHostOpacity: 235,
+  codexWallpaperBrightness: 210,
   codexGoalsEnabled: false,
   launchMode: "patch",
   relayBaseUrl: "",
@@ -911,6 +932,7 @@ export function App() {
   const [diagnostics, setDiagnostics] = useState<DiagnosticsResult | null>(null);
   const [watcher, setWatcher] = useState<WatcherResult | null>(null);
   const [dreamSkinStatus, setDreamSkinStatus] = useState<DreamSkinRuntimeResult | null>(null);
+  const [codexWallpaperStatus, setCodexWallpaperStatus] = useState<CodexWallpaperResult | null>(null);
   const [dreamSkinVerification, setDreamSkinVerification] = useState<DreamSkinVerificationResult | null>(null);
   const [dreamSkinLibrary, setDreamSkinLibrary] = useState<DreamSkinThemeLibrary | null>(null);
   const [dreamSkinMarket, setDreamSkinMarket] = useState<DreamSkinMarketResult | null>(null);
@@ -1027,6 +1049,40 @@ export function App() {
       }
     }
     return result;
+  };
+
+  const refreshCodexWallpaperStatus = async (silent = false) => {
+    const result = await run(() => call<CodexWallpaperResult>("codex_wallpaper_status"));
+    if (result) {
+      setCodexWallpaperStatus(result);
+      if (!silent || result.state === "failed") {
+        showNotice("Codex Wallpaper", result.detail, result.state);
+      }
+    }
+    return result;
+  };
+
+  const startCodexWallpaper = async () => {
+    const result = await run(() => call<CodexWallpaperResult>("start_codex_wallpaper", {
+      request: {
+        projectPath: settingsForm.codexWallpaperProjectPath,
+        wallpaperEnginePath: settingsForm.codexWallpaperEnginePath,
+        hostOpacity: settingsForm.codexWallpaperHostOpacity,
+        wallpaperBrightness: settingsForm.codexWallpaperBrightness,
+      },
+    }));
+    if (!result) return;
+    setCodexWallpaperStatus(result);
+    await refreshSettings(true);
+    showNotice("Codex Wallpaper", result.message, result.status);
+  };
+
+  const stopCodexWallpaper = async () => {
+    const result = await run(() => call<CodexWallpaperResult>("stop_codex_wallpaper"));
+    if (!result) return;
+    setCodexWallpaperStatus(result);
+    await refreshSettings(true);
+    showNotice("Codex Wallpaper", result.message, result.status);
   };
 
   const refreshScriptMarket = async (silent = false) => {
@@ -1749,6 +1805,10 @@ export function App() {
       await refreshDreamSkinLibrary(true);
       await refreshDreamSkinMarket(true);
       await refreshDreamSkinCommunity(true);
+    }
+    if (next === "wallpaper") {
+      await refreshSettings(true);
+      await refreshCodexWallpaperStatus(true);
     }
     if (next === "settings") await refreshSettings(true);
     if (next === "userScripts") {
@@ -2655,6 +2715,45 @@ export function App() {
           await refreshOverview(true);
         }
       },
+      chooseCodexWallpaperProject: async () => {
+        try {
+          const selected = await open({
+            directory: false,
+            multiple: false,
+            title: t("选择 Wallpaper Engine 的 project.json"),
+            filters: [{ name: "project.json", extensions: ["json"] }],
+          });
+          if (typeof selected === "string" && selected.trim()) {
+            setSettingsForm((current) => ({
+              ...current,
+              codexWallpaperProjectPath: selected.trim(),
+            }));
+          }
+        } catch (error) {
+          showNotice("Codex Wallpaper", tf("打开选择器失败：{0}", [stringifyError(error)]), "failed");
+        }
+      },
+      chooseWallpaperEnginePath: async () => {
+        try {
+          const selected = await open({
+            directory: false,
+            multiple: false,
+            title: t("选择 Wallpaper Engine 的 wallpaper64.exe"),
+            filters: [{ name: "wallpaper64.exe", extensions: ["exe"] }],
+          });
+          if (typeof selected === "string" && selected.trim()) {
+            setSettingsForm((current) => ({
+              ...current,
+              codexWallpaperEnginePath: selected.trim(),
+            }));
+          }
+        } catch (error) {
+          showNotice("Codex Wallpaper", tf("打开选择器失败：{0}", [stringifyError(error)]), "failed");
+        }
+      },
+      refreshCodexWallpaperStatus,
+      startCodexWallpaper,
+      stopCodexWallpaper,
       chooseImageOverlayPath: async () => {
         let selected: unknown;
         try {
@@ -2948,6 +3047,14 @@ export function App() {
               actions={actions}
             />
           ) : null}
+          {route === "wallpaper" ? (
+            <CodexWallpaperScreen
+              form={settingsForm}
+              status={codexWallpaperStatus}
+              onFormChange={setSettingsForm}
+              actions={actions}
+            />
+          ) : null}
           {route === "zedRemote" ? (
             <ZedRemoteScreen projects={zedRemoteProjects} form={settingsForm} onFormChange={setSettingsForm} actions={actions} />
           ) : null}
@@ -3073,6 +3180,11 @@ type Actions = {
   resetImageOverlaySettings: () => Promise<void>;
   chooseCodexAppPath: (mode: "folder" | "file") => Promise<void>;
   clearCodexAppPath: () => Promise<void>;
+  chooseCodexWallpaperProject: () => Promise<void>;
+  chooseWallpaperEnginePath: () => Promise<void>;
+  refreshCodexWallpaperStatus: (silent?: boolean) => Promise<CodexWallpaperResult | null>;
+  startCodexWallpaper: () => Promise<void>;
+  stopCodexWallpaper: () => Promise<void>;
   chooseImageOverlayPath: () => Promise<void>;
   chooseDreamSkinImagePath: () => Promise<void>;
   resetDreamSkinImage: () => Promise<void>;
@@ -3701,6 +3813,149 @@ function EnhanceScreen({
           <Toolbar>
             <Button onClick={() => void actions.saveSettings()}>{t("保存增强设置")}</Button>
           </Toolbar>
+        </CardContent>
+      </Panel>
+    </>
+  );
+}
+
+function CodexWallpaperScreen({
+  form,
+  status,
+  onFormChange,
+  actions,
+}: {
+  form: BackendSettings;
+  status: CodexWallpaperResult | null;
+  onFormChange: (value: BackendSettings) => void;
+  actions: Actions;
+}) {
+  const running = status?.state === "running";
+  const canStop = running || form.codexWallpaperEnabled;
+  const appearanceConflict = form.codexAppDreamSkinEnabled || form.codexAppImageOverlayEnabled;
+  const canStart = isWindowsPlatform
+    && Boolean(form.codexWallpaperProjectPath.trim())
+    && !appearanceConflict;
+
+  return (
+    <>
+      <Panel>
+        <CardHead
+          title="Codex Wallpaper"
+          detail={t("把 Wallpaper Engine 动态壁纸显示在 Codex 窗口后方")}
+        />
+        <CardContent>
+          <div className="theme-row">
+            <div>
+              <strong>{t("运行状态")}</strong>
+              <span>{status?.detail ?? t("尚未检查 Codex Wallpaper 状态。")}</span>
+            </div>
+            <Badge status={status?.state ?? "not_checked"} />
+          </div>
+          {!isWindowsPlatform ? (
+            <div className="hint-line">
+              <Info className="h-4 w-4" />
+              <span>{t("Codex Wallpaper 当前仅支持 Windows。")}</span>
+            </div>
+          ) : null}
+          {appearanceConflict ? (
+            <div className="hint-line">
+              <ShieldAlert className="h-4 w-4" />
+              <span>{t("请先关闭 DreamSkin 和图片覆盖层；动态壁纸不会自动覆盖现有外观设置。")}</span>
+            </div>
+          ) : null}
+          <div className="form-row">
+            <Field label={t("Wallpaper Engine project.json")}>
+              <Input
+                value={form.codexWallpaperProjectPath}
+                onChange={(event) => onFormChange({
+                  ...form,
+                  codexWallpaperProjectPath: event.currentTarget.value,
+                })}
+                placeholder={t("选择某个 Wallpaper Engine 壁纸目录中的 project.json")}
+              />
+            </Field>
+            <Toolbar>
+              <Button variant="secondary" onClick={() => void actions.chooseCodexWallpaperProject()}>
+                {t("选择壁纸")}
+              </Button>
+            </Toolbar>
+          </div>
+          <div className="form-row">
+            <Field label="Wallpaper Engine wallpaper64.exe">
+              <Input
+                value={form.codexWallpaperEnginePath}
+                onChange={(event) => onFormChange({
+                  ...form,
+                  codexWallpaperEnginePath: event.currentTarget.value,
+                })}
+                placeholder={t("留空时自动探测 Steam 默认安装位置")}
+              />
+            </Field>
+            <Toolbar>
+              <Button variant="secondary" onClick={() => void actions.chooseWallpaperEnginePath()}>
+                {t("选择程序")}
+              </Button>
+            </Toolbar>
+          </div>
+          <div className="form-row">
+            <Field label={tf("Codex 窗口不透明度 {0} / 255", [form.codexWallpaperHostOpacity])}>
+              <Input
+                min={150}
+                max={255}
+                type="range"
+                value={form.codexWallpaperHostOpacity}
+                onChange={(event) => onFormChange({
+                  ...form,
+                  codexWallpaperHostOpacity: clampNumber(Number(event.currentTarget.value), 150, 255),
+                })}
+              />
+            </Field>
+            <Field label={tf("壁纸亮度 {0} / 255", [form.codexWallpaperBrightness])}>
+              <Input
+                min={20}
+                max={255}
+                type="range"
+                value={form.codexWallpaperBrightness}
+                onChange={(event) => onFormChange({
+                  ...form,
+                  codexWallpaperBrightness: clampNumber(Number(event.currentTarget.value), 20, 255),
+                })}
+              />
+            </Field>
+          </div>
+          {status?.targetTitle ? (
+            <div className="metric-list">
+              <Metric label={t("目标窗口")} value={status.targetTitle} />
+              <Metric label="Wallpaper Engine" value={status.wallpaperEnginePath || "-"} />
+            </div>
+          ) : null}
+          <Toolbar>
+            <Button disabled={!canStart} onClick={() => void actions.startCodexWallpaper()}>
+              <Play className="h-4 w-4" />
+              {running ? t("重新应用动态壁纸") : t("启动动态壁纸")}
+            </Button>
+            <Button disabled={!canStop} variant="outline" onClick={() => void actions.stopCodexWallpaper()}>
+              <PowerOff className="h-4 w-4" />
+              {t("停止并恢复 Codex")}
+            </Button>
+            <Button size="icon" title={t("刷新状态")} variant="outline" onClick={() => void actions.refreshCodexWallpaperStatus()}>
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </Toolbar>
+        </CardContent>
+      </Panel>
+      <Panel>
+        <CardHead title={t("当前实现边界")} detail={t("第一版采用原生 Windows 窗口透明度与精确恢复")} />
+        <CardContent>
+          <div className="hint-line">
+            <ShieldCheck className="h-4 w-4" />
+            <span>{t("只修改当前 Codex 顶层窗口，并只关闭本次创建的 Wallpaper Engine 壁纸窗口。")}</span>
+          </div>
+          <div className="hint-line">
+            <Info className="h-4 w-4" />
+            <span>{t("管理器退出时会停止动态壁纸并恢复窗口；静态图片仍由 DreamSkin 或图片覆盖层负责。")}</span>
+          </div>
         </CardContent>
       </Panel>
     </>
@@ -7723,6 +7978,7 @@ function routeSubtitle(route: Route) {
     context: t("独立管理 MCP、Skills、Plugins"),
     enhance: t("会话删除、导出、项目移动和脚本能力"),
     dreamSkin: t("Codex-Dream-Skin 风格主题和换图"),
+    wallpaper: t("在 Codex 窗口后方运行 Wallpaper Engine 动态壁纸"),
     zedRemote: t("管理 Codex SSH 项目并加入 Zed workspace"),
     userScripts: t("内置和用户自定义脚本清单"),
     recommendations: t("赞助商推荐与普通推荐"),
@@ -8441,6 +8697,11 @@ function normalizeSettings(settings: BackendSettings): BackendSettings {
     codexAppDreamSkinPaused: settings.codexAppDreamSkinPaused === true,
     codexAppDreamSkinThemeConfig: normalizeDreamSkinTheme(settings.codexAppDreamSkinThemeConfig),
     codexAppDreamSkinImagePath: (settings.codexAppDreamSkinImagePath || "").trim(),
+    codexWallpaperEnabled: settings.codexWallpaperEnabled === true,
+    codexWallpaperProjectPath: (settings.codexWallpaperProjectPath || "").trim(),
+    codexWallpaperEnginePath: (settings.codexWallpaperEnginePath || "").trim(),
+    codexWallpaperHostOpacity: clampNumber(settings.codexWallpaperHostOpacity || 235, 150, 255),
+    codexWallpaperBrightness: clampNumber(settings.codexWallpaperBrightness || 210, 20, 255),
     codexAppStepwiseMaxItems: clampNumber(settings.codexAppStepwiseMaxItems ?? 6, 0, 6),
     codexAppStepwiseMaxInputChars: clampNumber(settings.codexAppStepwiseMaxInputChars || 6000, 1000, 24000),
     codexAppStepwiseMaxOutputTokens: clampNumber(settings.codexAppStepwiseMaxOutputTokens || 500, 100, 4000),

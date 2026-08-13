@@ -13,9 +13,11 @@ export const EN_PLAIN: Record<string, string> = {
   "Codex 工具与插件": "Codex tools & plugins",
   "Codex 应用": "Codex app",
   "Codex 应用路径": "Codex app path",
+  "Codex Wallpaper 当前仅支持 Windows。": "Codex Wallpaper currently supports Windows only.",
   "Codex 意外停止": "Codex stopped unexpectedly",
   "Codex 版本": "Codex version",
   "Codex 目标": "Codex goals",
+  "Wallpaper Engine project.json": "Wallpaper Engine project.json",
   "JOJO Code 提供稳定、价格合理的 API 中转服务，支持 GPT-5.6 全系列、Fable 5、Sonnet 5、GPT-5.5、GPT-5.4、Claude Opus 4.8、Claude Opus 4.7、gpt-image-2 等模型与图像能力。":
     "JOJO Code provides a stable, competitively priced API relay supporting the full GPT-5.6 family, Fable 5, Sonnet 5, GPT-5.5, GPT-5.4, Claude Opus 4.8, Claude Opus 4.7, gpt-image-2 and other models plus image capabilities.",
   "Codex++ 导入": "Codex++ import",
@@ -48,6 +50,27 @@ export const EN_PLAIN: Record<string, string> = {
   "远程项目": "Remote projects",
   "连接 Zed Remote 和 upstream worktree 辅助能力。": "Connect Zed Remote and upstream worktree helper capabilities.",
   "皮肤管理": "Skin management",
+  "把 Wallpaper Engine 动态壁纸显示在 Codex 窗口后方": "Show a Wallpaper Engine live wallpaper behind the Codex window",
+  "在 Codex 窗口后方运行 Wallpaper Engine 动态壁纸": "Run a Wallpaper Engine live wallpaper behind the Codex window",
+  "尚未检查 Codex Wallpaper 状态。": "Codex Wallpaper status has not been checked yet.",
+  "请先关闭 DreamSkin 和图片覆盖层；动态壁纸不会自动覆盖现有外观设置。":
+    "Turn off DreamSkin and the image overlay first. Live wallpaper will not override existing appearance settings.",
+  "选择 Wallpaper Engine 的 project.json": "Select the Wallpaper Engine project.json",
+  "选择 Wallpaper Engine 的 wallpaper64.exe": "Select the Wallpaper Engine wallpaper64.exe",
+  "选择某个 Wallpaper Engine 壁纸目录中的 project.json": "Select project.json from a Wallpaper Engine wallpaper folder",
+  "选择壁纸": "Select wallpaper",
+  "留空时自动探测 Steam 默认安装位置": "Leave blank to detect the default Steam installation automatically",
+  "选择程序": "Select app",
+  "目标窗口": "Target window",
+  "重新应用动态壁纸": "Reapply live wallpaper",
+  "启动动态壁纸": "Start live wallpaper",
+  "停止并恢复 Codex": "Stop and restore Codex",
+  "当前实现边界": "Current implementation scope",
+  "第一版采用原生 Windows 窗口透明度与精确恢复": "The first version uses native Windows opacity with exact restoration",
+  "只修改当前 Codex 顶层窗口，并只关闭本次创建的 Wallpaper Engine 壁纸窗口。":
+    "Only the current top-level Codex window is modified, and only the Wallpaper Engine window created by this session is closed.",
+  "管理器退出时会停止动态壁纸并恢复窗口；静态图片仍由 DreamSkin 或图片覆盖层负责。":
+    "Exiting the manager stops the live wallpaper and restores the window. DreamSkin or the image overlay still handles static images.",
   "Dream Skin 状态": "Dream Skin status",
   "主题库": "Theme library",
   "恢复 Dream Skin 默认主题": "Restore the default Dream Skin theme",
@@ -841,6 +864,8 @@ export const EN_PLAIN: Record<string, string> = {
 
 // Interpolated strings: tf("前缀 {0}", [x]) -> EN_TEMPLATE["前缀 {0}"] with {0} filled.
 export const EN_TEMPLATE: Record<string, string> = {
+  "Codex 窗口不透明度 {0} / 255": "Codex window opacity {0} / 255",
+  "壁纸亮度 {0} / 255": "Wallpaper brightness {0} / 255",
   "作者：{0} · {1}": "Author: {0} · {1}",
   "清单更新于 {0}，安装后会保存到“我的主题”。": "Manifest updated {0}. Installed themes are saved under My themes.",
   "，清理 {0} 条失效任务索引": ", pruned {0} stale task index entry/entries",

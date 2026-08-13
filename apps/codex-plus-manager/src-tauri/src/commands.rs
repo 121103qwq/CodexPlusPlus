@@ -781,9 +781,97 @@ pub fn load_settings() -> CommandResult<SettingsPayload> {
     settings_payload("设置已加载。", "设置读取失败")
 }
 
+type CodexWallpaperCommandResult =
+    CommandResult<codex_plus_core::codex_wallpaper::CodexWallpaperStatus>;
+
+#[tauri::command]
+pub fn codex_wallpaper_status() -> CodexWallpaperCommandResult {
+    ok(
+        "Codex Wallpaper 状态已刷新。",
+        codex_plus_core::codex_wallpaper::status(),
+    )
+}
+
+fn codex_wallpaper_appearance_conflict(settings: &BackendSettings) -> bool {
+    settings.codex_app_dream_skin_enabled || settings.codex_app_image_overlay_enabled
+}
+
+fn codex_wallpaper_settings_conflict(settings: &BackendSettings) -> bool {
+    settings.codex_wallpaper_enabled && codex_wallpaper_appearance_conflict(settings)
+}
+
+#[tauri::command]
+pub fn start_codex_wallpaper(
+    request: codex_plus_core::codex_wallpaper::CodexWallpaperStartRequest,
+) -> CodexWallpaperCommandResult {
+    let store = SettingsStore::default();
+    let current = store.load().unwrap_or_default();
+    if codex_wallpaper_appearance_conflict(&current) {
+        return failed(
+            "启动动态壁纸前，请先关闭 DreamSkin 和图片覆盖层，避免背景互相遮挡。",
+            codex_plus_core::codex_wallpaper::status(),
+        );
+    }
+    let result = match codex_plus_core::codex_wallpaper::start(request.clone()) {
+        Ok(result) => result,
+        Err(error) => {
+            return failed(
+                &format!("启动 Codex Wallpaper 失败：{error}"),
+                codex_plus_core::codex_wallpaper::status(),
+            );
+        }
+    };
+    let mut settings = current;
+    settings.codex_wallpaper_enabled = true;
+    settings.codex_wallpaper_project_path = request.project_path;
+    settings.codex_wallpaper_engine_path = request.wallpaper_engine_path;
+    settings.codex_wallpaper_host_opacity = request.host_opacity.clamp(150, 255);
+    settings.codex_wallpaper_brightness = request.wallpaper_brightness.clamp(20, 255);
+    if let Err(error) = store.save(&settings) {
+        let _ = codex_plus_core::codex_wallpaper::stop();
+        return failed(
+            &format!("保存 Codex Wallpaper 设置失败：{error}"),
+            codex_plus_core::codex_wallpaper::status(),
+        );
+    }
+    ok("Codex Wallpaper 已启动。", result)
+}
+
+#[tauri::command]
+pub fn stop_codex_wallpaper() -> CodexWallpaperCommandResult {
+    let result = match codex_plus_core::codex_wallpaper::stop() {
+        Ok(result) => result,
+        Err(error) => {
+            return failed(
+                &format!("停止 Codex Wallpaper 失败：{error}"),
+                codex_plus_core::codex_wallpaper::status(),
+            );
+        }
+    };
+    let store = SettingsStore::default();
+    let mut settings = store.load().unwrap_or_default();
+    settings.codex_wallpaper_enabled = false;
+    if let Err(error) = store.save(&settings) {
+        return failed(&format!("保存停止状态失败：{error}"), result);
+    }
+    ok("Codex Wallpaper 已停止。", result)
+}
+
 #[tauri::command]
 pub fn save_settings(settings: BackendSettings) -> CommandResult<SettingsPayload> {
     let settings = normalize_settings_before_save(settings);
+    if codex_wallpaper_settings_conflict(&settings) {
+        return failed(
+            "Codex Wallpaper 与 DreamSkin、图片覆盖层不能同时启用，请先停止其中一种外观模式。",
+            SettingsPayload {
+                settings,
+                settings_path: codex_plus_core::paths::default_settings_path()
+                    .to_string_lossy()
+                    .to_string(),
+                user_scripts: user_script_inventory(),
+            },
+        );
+    }
     let Ok(_guard) = relay_switch_mutex().lock() else {
         return failed(
             "供应商切换锁已损坏，请重启管理器后再试。",
@@ -4979,6 +5067,25 @@ mod tests {
         assert!(activation.contains("previous_runtime_signature"));
         assert!(activation.contains("theme_changed"));
         assert!(activation.contains("pending_restart"));
+    }
+
+    #[test]
+    fn codex_wallpaper_rejects_other_background_modes() {
+        let mut settings = BackendSettings::default();
+        assert!(!codex_wallpaper_appearance_conflict(&settings));
+        assert!(!codex_wallpaper_settings_conflict(&settings));
+
+        settings.codex_app_dream_skin_enabled = true;
+        assert!(codex_wallpaper_appearance_conflict(&settings));
+        assert!(!codex_wallpaper_settings_conflict(&settings));
+
+        settings.codex_wallpaper_enabled = true;
+        assert!(codex_wallpaper_settings_conflict(&settings));
+
+        settings.codex_app_dream_skin_enabled = false;
+        settings.codex_app_image_overlay_enabled = true;
+        assert!(codex_wallpaper_appearance_conflict(&settings));
+        assert!(codex_wallpaper_settings_conflict(&settings));
     }
 
     #[test]
